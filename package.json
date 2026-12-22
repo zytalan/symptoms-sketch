@@ -1,0 +1,12 @@
+{
+  "name": "symptoms-sketch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pictures that help people show a doctor what a symptom feels like. It describes and never diagnoses.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}
