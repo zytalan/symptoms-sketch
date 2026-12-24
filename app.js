@@ -65,23 +65,55 @@ const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(T))}catch{}};
 const all=Object.entries(SYM).flatMap(([k,s])=>s.opts.map(o=>({id:o[0],word:k==='bowel'?o[2]:o[1],k,sym:s,words:s.opts.map(p=>k==='bowel'?p[2]:p[1])})));
 const by=Object.fromEntries(all.map(a=>[a.id,a]));
 // A mixed round takes the least-tested pictures first, so every picture fills up evenly.
-const begin=()=>{const pool=group?all.filter(a=>a.k===group):shuffle(all).sort((a,b)=>(T.seen[a.id]||0)-(T.seen[b.id]||0)).slice(0,20);Q={i:0,ans:[],items:shuffle(pool).map(x=>({id:x.id,sym:x.sym.name,opts:shuffle([x.word,...shuffle(x.words.filter(w=>w!==x.word)).slice(0,3)])}))}};
+const deal=pool=>shuffle(pool).map(x=>({id:x.id,sym:x.sym.name,opts:shuffle([x.word,...shuffle(x.words.filter(w=>w!==x.word)).slice(0,3)])}));
+const begin=()=>{const pool=group?all.filter(a=>a.k===group):shuffle(all).sort((a,b)=>(T.seen[a.id]||0)-(T.seen[b.id]||0)).slice(0,20);Q={i:0,ans:[],items:deal(pool)}};
 const pct=id=>T.seen[id]?Math.round(100*(T.hit[id]||0)/T.seen[id]):0;
+const asking=()=>Q&&Q.i<Q.items.length;
+const question=()=>{const q=Q.items[Q.i];return`<div class="quiz"><h2>${q.sym}: which one is this?</h2><p class="soft">Picture ${Q.i+1} of ${Q.items.length}</p>${svg(PIX[q.id])}<div class="opts">${[...q.opts,'Not sure'].map(o=>`<button data-k="ans:${esc(o)}">${o}</button>`).join('')}</div>${Q.i?'<div class="row foot"><button data-k="unanswer:1">Back</button></div>':''}</div>`};
 function test(){
- if(Q&&Q.i<Q.items.length){const q=Q.items[Q.i];return`<div class="quiz"><h2>${q.sym}: which one is this?</h2><p class="soft">Picture ${Q.i+1} of ${Q.items.length}</p>${svg(PIX[q.id])}<div class="opts">${[...q.opts,'Not sure'].map(o=>`<button data-k="ans:${esc(o)}">${o}</button>`).join('')}</div></div>`}
+ if(asking())return question();
  const seen=all.filter(a=>T.seen[a.id]).sort((a,b)=>pct(a.id)-pct(b.id));
  const pick=`<div class="row"><label for="group">Pictures to test</label><select id="group"><option value="">20 mixed, least tested first</option>${Object.entries(SYM).map(([k,s])=>`<option value="${k}"${k===group?' selected':''}>${s.name} (${s.opts.length})</option>`).join('')}</select><button class="go" data-k="quiz:1">${T.people?'Start another round':'Start the test'}</button></div>`;
- return`<h1>Can people read the pictures?</h1><p>Hand this to someone who hasn’t seen the site. They see each picture without its word and choose what it shows. Answers stay hidden until the end so they can’t learn as they go.</p>${pick}${T.people?`<h2 style="margin-top:28px">${T.people} ${T.people===1?'round':'rounds'} finished</h2><p>${seen.length} of ${all.length} pictures tested. The red line marks 66%, the pass mark used in a published test of pain pictograms. Redraw any picture that stays below it. Percentages mean little before a picture has about 20 answers.</p>${seen.map(a=>`<div class="res">${svg(PIX[a.id])}<div>${a.word} <span class="soft">${a.sym.name}</span><div class="bar"><i style="width:${pct(a.id)}%"></i></div></div><b>${T.hit[a.id]||0} of ${T.seen[a.id]}</b></div>`).join('')}<div class="row" style="margin-top:16px"><button data-k="copy:test">Copy results</button><button data-k="clear:1">Clear results</button><span id="said" role="status"></span></div>`:''}`}
+ return`<h1>Can people read the pictures?</h1><p>Hand this to someone who hasn’t seen the site. They see each picture without its word and choose what it shows. Answers stay hidden until the end so they can’t learn as they go.</p><p>Testing with people on their own phones? <a href="#picture-results" style="color:inherit">Get the tester link and add up their results</a>.</p>${pick}${T.people?`<h2 style="margin-top:28px">${T.people} ${T.people===1?'round':'rounds'} finished</h2><p>${seen.length} of ${all.length} pictures tested. The red line marks 66%, the pass mark used in a published test of pain pictograms. Redraw any picture that stays below it. Percentages mean little before a picture has about 20 answers.</p>${seen.map(a=>`<div class="res">${svg(PIX[a.id])}<div>${a.word} <span class="soft">${a.sym.name}</span><div class="bar"><i style="width:${pct(a.id)}%"></i></div></div><b>${T.hit[a.id]||0} of ${T.seen[a.id]}</b></div>`).join('')}<div class="row" style="margin-top:16px"><button data-k="copy:test">Copy results</button><button data-k="clear:1">Clear results</button><span id="said" role="status"></span></div>`:''}`}
+// ---- Stage 1 test. A tester opens #take-picture-test on their own phone and sends back a code; #picture-results adds the codes up.
+const MINE='symptom-sketch-stage1-mine',CODES='symptom-sketch-stage1-codes';
+const load=(key,none)=>{try{return JSON.parse(localStorage.getItem(key))??none}catch{return none}},save=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}};
+// mine: this tester's finished code, or their place in the test, so a reload loses neither. added: what the last paste did.
+let mine={},codes=[],added=null;
+const enter=()=>{Q=null;added=null;
+ if(view()==='take-picture-test'){const m=load(MINE,{});mine=m.print===STAGE1.print?m:{};if(mine.Q?.items?.every(q=>by[q.id]))Q=mine.Q}
+ if(view()==='picture-results'){const c=load(CODES,[]);codes=Array.isArray(c)?c:[]}};
+const keepMine=m=>{mine={print:STAGE1.print,...m};save(MINE,mine)};
+function take(){
+ if(asking())return question();
+ if(mine.code)return`<div class="quiz"><h1>Thank you. One last step</h1><p>Send this code to the person who asked you to take the test. Your answers don’t reach them until you do.</p><p class="code">${esc(mine.code)}</p><div class="row"><button class="go" data-k="copy:mine">Copy the code</button><span id="said" role="status"></span></div><p class="soft">The code holds the words you chose and a random number. It has no name and nothing about your health.</p><p class="soft">Please don’t describe the pictures to anyone who may still take the test.</p><div class="row foot"><button data-k="take:1">Start again for someone else</button></div></div>`;
+ return`<div class="quiz"><h1>What do these pictures show?</h1><p>You’ll see ${STAGE1.items.length} pictures of how pain or dizziness can feel. For each one, choose the word that fits best. If you can’t tell, choose “Not sure”.</p><p>This tests the pictures, not you. It isn’t about your own health.</p><p>Please take it only if you haven’t seen Symptom sketch before, and don’t ask anyone for help.</p><div class="row"><button class="go" data-k="take:1">Start</button></div></div>`}
+const testerLink=()=>location.href.split('#')[0]+'#take-picture-test';
+const onlyHere=()=>location.protocol==='file:'||/^(localhost|127\.|\[::1\])/.test(location.hostname);
+const count=(n,one,many)=>`${n} ${n===1?one:many}`;
+function results(){const t=STAGE1.tally(codes),g=STAGE1.GOAL,total=t.pictures.length,share=p=>Math.floor(100*p.hit/t.people);
+ const said=added?[added.added&&count(added.added,'result added','results added'),added.repeat&&count(added.repeat,'was already here','were already here'),added.old&&count(added.old,'is from an earlier set of drawings and was left out','are from an earlier set of drawings and were left out'),added.damaged&&count(added.damaged,'code is incomplete or mistyped. Ask for it again','codes are incomplete or mistyped. Ask for them again')].filter(Boolean).join('. ')||'No codes found in that text':'';
+ const old=codes.filter(c=>STAGE1.decode(c).state==='old').length;
+ const verdict=t.done?(t.passed?'Stage 1 passed':'Stage 1 not passed yet'):`${t.people} of ${g.people} people so far`;
+ return`<h1>Picture test results</h1><h3>1. Send this link to ${g.people} people who haven’t seen the site</h3><p class="code">${esc(testerLink())}</p>${onlyHere()?'<p><b>This page is open from your own computer, so the link works only here.</b> Put the site online before you send it.</p>':''}<div class="row"><button data-k="copy:link">Copy the link</button></div>
+<h3><label for="paste">2. Paste the codes they send back</label></h3><textarea id="paste" placeholder="Paste one code or many. Whole messages are fine."></textarea><div class="row"><button class="go" data-k="addcodes:1">Add results</button><span id="said" role="status">${said}</span></div>
+${old?`<p class="soft">${count(old,'saved result is','saved results are')} from an earlier set of drawings and not counted.</p>`:''}${t.people?`<h2 style="margin-top:28px">${verdict}</h2><p>${t.reached} of ${total} pictures reach 66%. The stage passes when at least ${g.pictures} do, with ${g.people} people. “Not sure” counts as a wrong answer.</p>${[...t.pictures].sort((a,b)=>a.hit-b.hit).map(p=>`<div class="res">${svg(PIX[p.id])}<div>${p.word} <span class="soft">${SYM[p.k].name}</span><div class="bar"><i style="width:${share(p)}%"></i></div>${p.wrong.length?`<span class="soft">Chosen instead: ${p.wrong.map(w=>`${w[0]} ${w[1]}`).join(', ')}</span>`:''}</div><b>${p.hit} of ${t.people}</b></div>`).join('')}<div class="row" style="margin-top:16px"><button data-k="copy:results">Copy results</button></div>`:''}
+${codes.length?`<details><summary>Codes added (${codes.length})</summary><p class="soft">They are kept only in this browser. Copy them somewhere safe.</p><div class="row"><button data-k="copy:codes">Copy all codes</button></div>${codes.map(c=>`<div class="row"><span class="code">${esc(c)}</span><button data-k="dropcode:${esc(c)}">Remove</button></div>`).join('')}</details>`:''}`}
+const resultsText=()=>{const t=STAGE1.tally(codes);return`Stage 1 picture test, ${count(t.people,'person','people')}: ${t.reached} of ${t.pictures.length} pictures reach 66%\n${t.pictures.map(p=>`${SYM[p.k].name}, ${p.word}: ${p.hit} of ${t.people}${p.wrong.length?` (instead: ${p.wrong.map(w=>w.join(' ')).join(', ')})`:''}`).join('\n')}`};
 // ---- Drawing and events
-const view=()=>location.hash==='#picture-test'?'picture-test':'describe';
-function draw(top){const a=document.activeElement?.dataset?.k;$('#app').innerHTML=view()==='describe'?describe():test();
+const PAGES={describe,'picture-test':test,'take-picture-test':take,'picture-results':results};
+const view=()=>{const h=location.hash.slice(1);return Object.hasOwn(PAGES,h)?h:'describe'};
+const FOOT=$('footer').innerHTML;
+function draw(top){const a=document.activeElement?.dataset?.k;$('#app').innerHTML=PAGES[view()]();
+ // Testers must not wander into the pages that show each picture with its word
+ const tester=view()==='take-picture-test';$('nav').hidden=tester;$('footer').innerHTML=tester?'<p>This page sends your answers nowhere. They stay on this device, in the code you choose to send.</p>':FOOT;
  document.querySelectorAll('nav a').forEach(n=>n.hash==='#'+view()?n.setAttribute('aria-current','page'):n.removeAttribute('aria-current'));
  if(top){scrollTo(0,0);$('#app').focus({preventScroll:true})}else if(a)[...document.querySelectorAll('[data-k]')].find(e=>e.dataset.k===a)?.focus({preventScroll:true})}
 const flip=(a,v,max=99)=>a.includes(v)?a.filter(x=>x!==v):[...a,v].slice(-max);
 // "None" style answers clear the others, and the others clear them
 const NONE=/^(None|None of these|Nothing|Nothing I know of|No|Neither|Not sure|Not measured|Not counted)$/;
 const flipNone=(a,v)=>{const n=flip(a,v);return NONE.test(v)?n.filter(x=>x===v):n.filter(x=>!NONE.test(x))};
-async function copy(kind){const text=kind==='card'?S.list.map(e=>`Say this first: ${sentence(e)}\n\n${facts(e).map(f=>f.join(': ')).join('\n')}`).join('\n\n----\n\n')+'\n\nMade by the patient. Not a diagnosis.':`Picture test, ${T.people} rounds\n${all.filter(a=>T.seen[a.id]).map(a=>`${a.sym.name}, ${a.word}: ${T.hit[a.id]||0} of ${T.seen[a.id]} (${pct(a.id)}%)`).join('\n')}`;
+async function copy(kind){const text=kind==='mine'?mine.code:kind==='link'?testerLink():kind==='codes'?codes.join('\n'):kind==='results'?resultsText():kind==='card'?S.list.map(e=>`Say this first: ${sentence(e)}\n\n${facts(e).map(f=>f.join(': ')).join('\n')}`).join('\n\n----\n\n')+'\n\nMade by the patient. Not a diagnosis.':`Picture test, ${T.people} rounds\n${all.filter(a=>T.seen[a.id]).map(a=>`${a.sym.name}, ${a.word}: ${T.hit[a.id]||0} of ${T.seen[a.id]} (${pct(a.id)}%)`).join('\n')}`;
  try{await navigator.clipboard.writeText(text);$('#said').textContent='Copied'}catch{$('#said').textContent='Copying was blocked. Select the text by hand.'}}
 const DEMO=()=>({...blank(),done:true,sym:'dizzy',feels:['spin'],ans:{'What sets it off?':['Rolling over in bed'],'What comes with it?':['Nausea'],'Were you sick just before it began?':['No']},num:'5',unit:'days',onset:'Suddenly',pat:'bursts',lasts:'Seconds',often:'Many times a day',before:'No, this is new',usual:1,worst:3,worse:['Turning my head'],better:['Sitting still'],also:['ears'],tried:'Resting and drinking more water',worry:'That I’ll fall on the stairs'});
 function act(k,v){let top=false;const e=cur(),m=/^ans(\d)$/.exec(k);
@@ -103,6 +135,12 @@ function act(k,v){let top=false;const e=cur(),m=/^ans(\d)$/.exec(k);
  else if(k==='demo'){S={view:'card',i:0,list:[DEMO()]};top=true}
  else if(k==='copy')return copy(v);
  else if(k==='quiz'){begin();top=true}
+ else if(k==='take'){Q={i:0,ans:[],items:deal(STAGE1.items.map(a=>by[a.id]))};keepMine({Q});top=true}
+ else if(k==='unanswer'){Q.ans.pop();Q.i--;if(view()==='take-picture-test')keepMine({Q});top=true}
+ else if(k==='addcodes'){added=STAGE1.add(codes,$('#paste').value);codes=added.codes;save(CODES,codes)}
+ else if(k==='dropcode'){codes=codes.filter(c=>c!==v);added=null;save(CODES,codes)}
+ else if(k==='ans'&&view()==='take-picture-test'){Q.ans.push(v);Q.i++;top=true;
+  if(asking())keepMine({Q});else{keepMine({code:STAGE1.encode(Object.fromEntries(Q.items.map((q,i)=>[q.id,Q.ans[i]])))});Q=null}}
  else if(k==='ans'){Q.ans.push(v);Q.i++;top=true;if(Q.i===Q.items.length){Q.items.forEach((q,i)=>{T.seen[q.id]=(T.seen[q.id]||0)+1;if(Q.ans[i]===by[q.id].word)T.hit[q.id]=(T.hit[q.id]||0)+1});T.people++;Q=null;keep()}}
  else if(k==='clear'){T={people:0,hit:{},seen:{}};keep();top=true}
  draw(top)}
@@ -111,9 +149,9 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)retu
 app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('part')){e.preventDefault();act('places',e.target.dataset.k.slice(7))}});
 app.addEventListener('input',e=>{const t=e.target,c=cur();if(t.id==='find'){find=t.value;$('#picker').innerHTML=picker();return}if(t.id==='group'){group=t.value;return}
  if(!['num','unit','own','tried','worry'].includes(t.id))return;c[t.id]=t.id==='num'?String(Math.max(0,Math.min(99,Math.floor(+t.value||0)))||''):t.value;const l=$('#live');if(l)l.innerHTML=live()});
-addEventListener('hashchange',()=>{Q=null;draw(true)});
+addEventListener('hashchange',()=>{enter();draw(true)});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,Q}));
 // Pages left open on the first version held one symptom in S itself
-const boot=d=>{const o=d?.S;if(o?.list?.length)S={...o,list:o.list.map(e=>({...blank(),...e}))};else if(o?.sym&&SYM[o.sym]){const e=blank();for(const k in e)if(k in o)e[k]=o[k];S={view:o.view,i:0,list:[e]}}if(d?.Q?.items?.every(q=>by[q.id]))Q=d.Q;draw()};
+const boot=d=>{enter();const o=d?.S;if(o?.list?.length)S={...o,list:o.list.map(e=>({...blank(),...e}))};else if(o?.sym&&SYM[o.sym]){const e=blank();for(const k in e)if(k in o)e[k]=o[k];S={view:o.view,i:0,list:[e]}}if(d?.Q?.items?.every(q=>by[q.id]))Q=d.Q;draw()};
 hot?.ready?hot.ready(boot):boot(hot?.data);
 }

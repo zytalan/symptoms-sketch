@@ -20,7 +20,7 @@ function loadContent() {
 
 // The whole page, running the scripts index.html names, in the order it names them.
 // Outside requests (the web font) are never made.
-function openPage({ hash = '', storage = {} } = {}) {
+function openPage({ hash = '', storage = {}, change } = {}) {
   const dom = new JSDOM(read('index.html'), {
     url: 'https://symptom-sketch.test/' + hash,
     runScripts: 'outside-only',
@@ -35,7 +35,12 @@ function openPage({ hash = '', storage = {} } = {}) {
   });
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value);
   const context = dom.getInternalVMContext();
-  for (const script of document.querySelectorAll('script[src]')) run(script.getAttribute('src'), context);
+  page.context = context;
+  // change(context) can alter the content after it loads and before the scripts that use it.
+  for (const script of document.querySelectorAll('script[src]')) {
+    if (script.getAttribute('src') === 'stage1.js') change?.(context);
+    run(script.getAttribute('src'), context);
+  }
 
   const $ = selector => document.querySelector(selector);
   const byKey = key => [...document.querySelectorAll('#app [data-k]')].find(el => el.dataset.k === key);

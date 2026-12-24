@@ -12,11 +12,21 @@ Every change has to keep these:
 
 - **It describes and never diagnoses.** It does not name a cause, rank danger or suggest treatment.
 - **Warning signs come first.** Each symptom opens with its own warning signs and their source, and the emergency list is on the start page.
-- **Health answers stay on the device.** There is no account, and answers disappear when the page closes. The picture test keeps only its totals, in the browser's local storage. The page loads one web font from Google, which receives no answers.
+- **Health answers stay on the device.** There is no account, and answers disappear when the page closes. The picture test records only which word was chosen for each picture, never anything about the person, and keeps it in the browser's local storage. A tester's answers leave their device only as the code they choose to send. The page loads one web font from Google, which receives no answers.
 
 ## Open it
 
 Open `index.html` in a browser. There is nothing to build or install.
+
+## Run the 20-person picture test
+
+Stage 1 of the plan: 20 people who haven't seen the site name the 19 pain and dizziness pictures. It passes when at least 15 pictures reach 66%.
+
+1. Put the site online, then open it at `#picture-results`. That page has the link to send.
+2. Each person opens the link (`#take-picture-test`) on their own phone, answers, and sends back the code they get.
+3. Paste the codes into `#picture-results`, always in the same browser. Repeats are ignored. It shows each picture's score, what people chose instead, and whether the stage passed.
+
+Changing a pain or dizziness drawing or word starts a new count: codes made with the earlier version are recognised and left out.
 
 ## Files
 
@@ -25,6 +35,7 @@ Open `index.html` in a browser. There is nothing to build or install.
 | `index.html` | The page and its styles |
 | `symptoms.js` | The content: options, warning signs, comparisons and questions |
 | `pictures.js` | The drawings |
+| `stage1.js` | The 20-person picture test: its pictures, pass mark, result codes and scoring |
 | `app.js` | The screens, the card text and the picture test |
 
 ## Test it
